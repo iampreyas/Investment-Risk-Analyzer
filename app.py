@@ -233,6 +233,14 @@ if analyze_clicked:
         delta=f"-{shortfall_pct:.1f}% vs avg",
         delta_color="inverse"
     )
+    median_sim=np.percentile(final_values, 50)
+    win_rate = (np.sum(final_values > amount) / simulations) * 100 if simulations > 0 else 0.0
+    st.markdown("### Median & Gain Probability")
+    col_m_out1, col_m_out2 = st.columns(2)
+    with col_m_out1:
+        st.metric("Median Outcome (50%)",f"Rs. {median_sim:,.0f}")
+    with col_m_out2:
+        st.metric("Gain Chance (> Initial)",f"{win_rate:.1f}%")
     st.markdown("Target Amount Checker")
     if target > 0:
         prob_target=(np.sum(final_values >= target) /simulations) * 100
