@@ -166,34 +166,35 @@ if analyze_clicked:
         sharp_ratio=(rate - risk_free_rate) / volatility
     else:
         sharp_ratio=0
-    st.markdown("Sharp Ratio")
-    st.metric("Sharp Ratio",f"{sharp_ratio:.2f}")
+    st.markdown("Sharpe Ratio")
+    st.metric("Sharpe Ratio",f"{sharp_ratio:.2f}")
     if sharp_ratio > 1:
         st.success("Good risk-adjusted return")
     elif sharp_ratio > 0.5:
         st.info("Average risk-adjusted return")
     else:
         st.warning("Low risk-adjusted return")
+    np.random.seed(42)
     peak=amount
-    max_dd=0
+    max_dd=0.0
     curr=amount
-    downside_rate=rate-volatility
     for y in range(1,years + 1):
-        curr=curr*(1 + downside_rate /100)
+        yearly_ret=np.random.normal(loc=rate, scale=volatility)
+        curr=max(0.0,curr*(1+yearly_ret/100))
         if curr > peak:
             peak=curr
-        dd=(peak-curr)/peak*100 if peak > 0 else 0
+        dd=((peak-curr)/peak)*100 if peak > 0 else 0.0
         if dd > max_dd:
             max_dd=dd
-    st.markdown("Max Dropdown")
-    st.metric("Max Dropdown",f"{max_dd:.2f}%")
+    st.markdown("Max Drawdown")
+    st.metric("Max Drawdown",f"{max_dd:.2f}%")
     if max_dd < 10:
         st.success("stable")
     elif max_dd < 25:
         st.warning("Moderate Drawdown")
     else:
         st.error("Risky")
-    st.markdown("Posible Future Results")
+    st.markdown("Possible Future Results")
     np.random.seed(42)
     simulations=1000
     final_values=[]
@@ -255,14 +256,14 @@ if analyze_clicked:
     best_rate=rate + volatility
     worst_rate=max(0,rate - volatility)
     growth_data = []
-    curr_expexted=amount
+    curr_expected=amount
     curr_best=amount
     curr_worst=amount
     for y in range(1,years + 1):
-        curr_expexted += (curr_expexted * rate) / 100
+        curr_expected += (curr_expected * rate) / 100
         curr_best += (curr_best * best_rate) / 100
         curr_worst += (curr_worst * worst_rate) / 100
-        growth_data.append({"Year": f"Year {y}","Expected": curr_expexted,"Best Case":curr_best,"Worst Case":curr_worst})
+        growth_data.append({"Year": f"Year {y}","Expected": curr_expected,"Best Case":curr_best,"Worst Case":curr_worst})
     df_growth = pd.DataFrame(growth_data)
     fig=px.line(
         df_growth,
@@ -270,6 +271,46 @@ if analyze_clicked:
     )
     fig.update_layout(yaxis_title="Portfolio Value (Rs.)")
     st.plotly_chart(fig,use_container_width=True)
+    st.markdown("Historical Backtesting & Rolling Risk")
+    if inv_name.strip() != "":
+        try:
+            hist_data=yf.Ticker(inv_name.strip()).history(period="2y")
+            if not hist_data.empty and len(hist_data) > 35:
+                hist_data["Daily Return"]=hist_data["Close"].pct_change()
+                clean_returns=hist_data["Daily Return"].dropna()
+                hist_var_95=abs(np.percentile(clean_returns,5)) * 100
+                var_loss_amount=amount * (hist_var_95 / 100)
+                hist_data["Rolling_Vol"]=(
+                    hist_data["Daily Return"].rolling(window=30).std() * (252 ** 0.5) * 100
+                )
+                col_h1,col_h2=st.columns(2)
+                with col_h1:
+                    st.metric(
+                        label="Daily Historical VaR (95%)",
+                        value=f"{hist_var_95:.2f}%",
+                        delta=f"-Rs. {var_loss_amount:,.0f} max 1-day loss",
+                        delta_color="inverse"
+                    )
+                with col_h2:
+                    latest_roll_vol=hist_data["Rolling_Vol"].dropna().iloc[-1]
+                    st.metric(
+                        label="Current 30-Day Rolling Volatility",
+                        value=f"{latest_roll_vol:.2f}%"
+                    )
+                fig_roll=px.line(
+                    hist_data.dropna(subset=["Rolling_Vol"]),
+                    y="Rolling_Vol",
+                    title=f"30-Day Rolling Annualized Volatility: {inv_name.upper()}"
+                )
+                fig_roll.update_layout(
+                    xaxis_title="Date",
+                    yaxis_title="Annualized Volatility (%)"
+                )
+                st.plotly_chart(fig_roll,use_container_width=True)
+            else:
+                st.info("Enter a valid stock ticker in 'Investment Name'(e.g., AAPL, TCS.NS) to view historical backtesting.")
+        except Exception:
+            st.info("Historical backtestin unavailable for this name.")
 conn=sqlite3.connect(DB_FILE)
 saved_df=pd.read_sql_query("SELECT * FROM investments",conn)
 conn.close()
