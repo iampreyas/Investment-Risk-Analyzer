@@ -337,6 +337,39 @@ if not saved_df.empty:
         file_name="my_portfolio.csv",
         mime="text/csv"
     )
+    if not saved_df.empty and saved_df["Name"].nunique() >= 2:
+        st.markdown("Portfolio Correlation Matrix")
+        tickers=[
+            str(t).strip().upper()
+            for t in saved_df["Name"].dropna().unique()
+            if str(t).strip() != ""
+        ]
+        returns_dict={}
+        for ticker in tickers:
+            try:
+                hist=yf.Ticker(ticker).history(period="1y")
+                if not hist.empty and len(hist)>20:
+                    returns_dict[ticker]=hist["Close"].pct_change()
+            except Exception:
+                pass
+        if len(returns_dict) >= 2:
+            returns_df=pd.DataFrame(returns_dict).dropna()
+            if not returns_df.empty and returns_df.shape[1] >= 2:
+                corr_matrix=returns_df.corr()
+                fig_corr=px.imshow(
+                    corr_matrix,
+                    text_auto=".2f",
+                    aspect="auto",
+                    color_continuous_scale="RdBu_r",
+                    zmin=-1,
+                    zmax=1,
+                    title="1-Year Daily Return Correlation Heatmap"
+                )
+                st.plotly_chart(fig_corr,use_container_width=True)
+            else:
+                st.info("Not enough overlapping trading data to compute correlation.")
+        else:
+            st.info("Save at least 2 stock tickers to see correlation.")
 st.markdown("Compare Two Investments")
 if not saved_df.empty and len(saved_df) >= 2:
     col_c1,col_c2=st.columns(2)
