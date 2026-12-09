@@ -7,7 +7,6 @@ import sqlite3
 import yfinance as yf
 st.title ("Investment Risk Analyzer")
 st.subheader("Calculate Return & Analyze Risk")
-DATA_FILE="investments.csv"
 DB_FILE="investments.db"
 def init_db():
     conn=sqlite3.connect(DB_FILE)
@@ -310,7 +309,7 @@ if analyze_clicked:
             else:
                 st.info("Enter a valid stock ticker in 'Investment Name'(e.g., AAPL, TCS.NS) to view historical backtesting.")
         except Exception:
-            st.info("Historical backtestin unavailable for this name.")
+            st.info("Historical backtesting unavailable for this name.")
 conn=sqlite3.connect(DB_FILE)
 saved_df=pd.read_sql_query("SELECT * FROM investments",conn)
 conn.close()
